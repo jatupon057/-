@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <title>ใบงานจำนวนเต็ม (แก้ไขชื่อครูได้)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* --- CSS จัดหน้ากระดาษ --- */
+        body {
+            background-color: #525659;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-family: 'Sarabun', sans-serif;
+        }
+
+        .controls {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+            z-index: 100;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            color: white;
+            transition: transform 0.1s;
+        }
+        .btn:active { transform: scale(0.95); }
+        .btn-print { background-color: #007bff; }
+        .btn-random { background-color: #ff9800; }
+        .btn-sol { background-color: #28a745; }
+
+        .page {
+            width: 210mm;
+            height: 297mm;
+            background: white;
+            margin: 20px auto;
+            padding: 10mm 15mm;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        #solutionPage { display: none; }
+
+        .header-section {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #ccc;
+            padding-bottom: 5px;
+        }
+        .title-area h2 { margin: 0; font-size: 18px; }
+        .title-area p { margin: 0; font-size: 14px; color: #555; }
+        
+        /* CSS สำหรับช่องกรอกชื่อครู */
+        .teacher-input {
+            font-family: 'Sarabun', sans-serif;
+            font-size: 14px;
+            color: #555;
+            border: 1px solid #aaa;
+            border-radius: 4px;
+            padding: 2px 5px;
+            width: 200px;
+            background-color: #f9f9f9;
+        }
+        .teacher-input:focus {
+            outline: 2px solid #ff9800;
+            background-color: #fff;
+        }
+
+        .info-box { font-size: 12px; text-align: right; }
+
+        .worksheet-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-auto-rows: 1fr; 
+            border-top: 1px solid black;
+            border-left: 1px solid black;
+            flex-grow: 1;
+        }
+
+        .grid-item {
+            border-right: 1px solid black;
+            border-bottom: 1px solid black;
+            padding: 8px 10px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .question-text { 
+            font-weight: bold; 
+            font-size: 16px;
+            margin-bottom: 5px;
+            line-height: 1.5;
+        }
+        
+        .solution-label {
+            color: #999;
+            font-size: 14px;
+            margin-top: auto; 
+            
+            padding-top: 5px;
+        }
+
+        .sol-step {
+            font-size: 15px;
+            color: #555;
+            line-height: 1.4;
+            margin-left: 15px;
+        }
+        .sol-ans {
+            font-weight: bold;
+            color: #007bff;
+            margin-top: 5px;
+            margin-left: 15px;
+        }
+
+        @media print {
+            body { background: none; }
+            .controls { display: none; }
+            .page { margin: 0; width: 100%; height: 100%; box-shadow: none; }
+            #solutionPage { page-break-before: always; }
+            .hide-on-print { display: none !important; }
+            
+            /* ตอนปริ้น ให้ซ่อนขอบ input ทำให้เหมือนตัวหนังสือธรรมดา */
+            .teacher-input {
+                border: none;
+                background: transparent;
+                padding: 0;
+                margin: 0;
+                width: auto; /* ปรับความกว้างอัตโนมัติ */
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="controls">
+        <button class="btn btn-random" onclick="generateNewQuestions()">🎲 สุ่มโจทย์ใหม่</button>
+        <button class="btn btn-sol" onclick="toggleSolution()">👁️ เฉลย / ซ่อน</button>
+        <button class="btn btn-print" onclick="window.print()">🖨️ พิมพ์</button>
+    </div>
+
+    <div class="page" id="questionPage">
+        <div class="header-section">
+            <div class="title-area">
+                <h2>แบบฝึกหัดคณิตศาสตร์: การบวกและลบจำนวนเต็ม</h2>
+                <p>จงแสดงวิธีทำและหาคำตอบ (ระวังเครื่องหมาย)</p>
+                <p>ครูผู้สอน <input type="text" class="teacher-input" value="นายจตุพล วรินทรเวช" oninput="syncTeacherName(this.value)"></p>
+            </div>
+            <div class="info-box">
+                <p>ชื่อ-สกุล: ................................... ชั้น: ......... เลขที่: ......</p>
+                <p>วันที่: ............................... คะแนน: ............. / 20</p>
+            </div>
+        </div>
+        <div class="worksheet-grid" id="questionContainer"></div>
+    </div>
+
+    <div class="page hide-on-print" id="solutionPage">
+        <div class="header-section">
+            <div class="title-area">
+                <h2 style="color: #28a745;">เฉลยวิธีทำ (ละเอียด)</h2>
+                <p>ครูผู้สอน <input type="text" class="teacher-input" value="นายจตุพล วรินทรเวช" oninput="syncTeacherName(this.value)"></p>
+            </div>
+            <div class="info-box">
+                <p>รหัสชุดข้อสอบ: <span id="examCode"></span></p>
+            </div>
+        </div>
+        <div class="worksheet-grid" id="solutionContainer"></div>
+    </div>
+
+    <script>
+        // ฟังก์ชันซิงค์ชื่อครู (พิมพ์ช่องเดียว เปลี่ยนทุกช่อง)
+        function syncTeacherName(name) {
+            const inputs = document.querySelectorAll('.teacher-input');
+            inputs.forEach(input => {
+                input.value = name;
+            });
+        }
+
+        function getRandomInt(min, max) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+
+        // ฟังก์ชันสร้างโจทย์พร้อมวงเล็บ
+        function createProblem() {
+            let terms = [];
+            
+            // 1. จำนวนแรก
+            let n1 = getRandomInt(-20, 20);
+            if(n1 === 0) n1 = 1;
+            let display1 = n1 < 0 ? `(${n1})` : `${n1}`;
+            terms.push({ val: n1, str: display1 });
+            
+            let currentTotal = n1;
+            let fullQuestion = display1;
+
+            // 2. จำนวนที่ 2, 3, 4
+            for (let i = 0; i < 3; i++) {
+                let num = getRandomInt(1, 20); 
+                let isNegativeNum = Math.random() < 0.5; 
+                let isMinusOp = Math.random() < 0.5; 
+
+                let realVal = isNegativeNum ? -num : num; 
+                
+                let opStr = isMinusOp ? " - " : " + ";
+                let numStr = isNegativeNum ? `(${realVal})` : `${realVal}`;
+                
+                fullQuestion += opStr + numStr;
+
+                if (isMinusOp) {
+                    currentTotal -= realVal;
+                    terms.push({ val: -realVal, str: opStr + numStr }); 
+                } else {
+                    currentTotal += realVal;
+                    terms.push({ val: realVal, str: opStr + numStr });
+                }
+            }
+
+            // เฉลย Step-by-Step
+            let tail3 = terms[2].str + terms[3].str;
+            let tail4 = terms[3].str;
+
+            // Step 1
+            let sum1 = terms[0].val + terms[1].val;
+            let line1 = `= ${sum1} ${tail3}`;
+
+            // Step 2
+            let sum2 = sum1 + terms[2].val;
+            let line2 = `= ${sum2} ${tail4}`;
+
+            let ans = currentTotal;
+
+            return {
+                q: fullQuestion,
+                ans: ans,
+                s1: line1,
+                s2: line2
+            };
+        }
+
+        function generateNewQuestions() {
+            const qContainer = document.getElementById('questionContainer');
+            const sContainer = document.getElementById('solutionContainer');
+            
+            qContainer.innerHTML = ''; 
+            sContainer.innerHTML = '';
+            document.getElementById('examCode').innerText = Math.floor(Math.random() * 90000) + 10000;
+
+            const totalQuestions = 20; 
+
+            for (let i = 1; i <= totalQuestions; i++) {
+                let p = createProblem();
+                
+                // หน้าโจทย์
+                let qDiv = document.createElement('div');
+                qDiv.className = 'grid-item';
+                qDiv.innerHTML = `
+                    <div class="question-text">${i}. &nbsp; ${p.q} = ☐ </div>
+                    <div class="solution-label">วิธีทำ ...............................................................................</div>
+                `;
+                qContainer.appendChild(qDiv);
+
+                // หน้าเฉลย
+                let sDiv = document.createElement('div');
+                sDiv.className = 'grid-item';
+                sDiv.innerHTML = `
+                    <div class="question-text" style="color:#333; font-size:14px;">${i}. &nbsp; ${p.q}</div>
+                    <div class="sol-step">${p.s1}</div>
+                    <div class="sol-step">${p.s2}</div>
+                    <div class="sol-ans">= ${p.ans}</div>
+                `;
+                sContainer.appendChild(sDiv);
+            }
+        }
+
+        function toggleSolution() {
+            const solPage = document.getElementById('solutionPage');
+            if (solPage.style.display === 'flex') {
+                solPage.style.display = 'none';
+                solPage.classList.add('hide-on-print'); 
+            } else {
+                solPage.style.display = 'flex';
+                solPage.classList.remove('hide-on-print'); 
+            }
+        }
+
+        generateNewQuestions();
+    </script>
+
+</body>
+</html>
